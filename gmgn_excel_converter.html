@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GMGN CVD & Trades to Excel Converter</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card-bg: #161b22;
+      --border: #30363d;
+      --text: #c9d1d9;
+      --text-bright: #ffffff;
+      --primary: #10b981;
+      --primary-hover: #059669;
+      --danger: #ef4444;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 24px;
+    }
+    .container { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+    header {
+      background: var(--card-bg);
+      padding: 20px 24px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 { margin: 0; font-size: 20px; color: var(--primary); display: flex; align-items: center; gap: 10px; }
+    .card { background: var(--card-bg); padding: 20px; border-radius: 12px; border: 1px solid var(--border); }
+    .card-title { font-size: 16px; font-weight: 700; color: var(--text-bright); margin-bottom: 12px; }
+    textarea {
+      width: 100%;
+      height: 150px;
+      background: #090d13;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      color: #7ee787;
+      font-family: monospace;
+      font-size: 12px;
+      resize: vertical;
+      outline: none;
+    }
+    textarea:focus { border-color: var(--primary); }
+    .btn-row { display: flex; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+    button {
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.2s;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.btn-secondary { background: #21262d; border: 1px solid var(--border); color: var(--text); }
+    button.btn-secondary:hover { background: #30363d; color: #ffffff; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-top: 10px; }
+    .stat-box { background: #090d13; padding: 14px; border-radius: 8px; border: 1px solid var(--border); display: flex; flex-direction: column; }
+    .stat-label { font-size: 12px; color: #8b949e; margin-bottom: 4px; }
+    .stat-value { font-size: 18px; font-weight: 700; color: var(--text-bright); }
+    .val-green { color: var(--primary); }
+    .val-red { color: var(--danger); }
+    .val-blue { color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 12px; }
+    th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: #090d13; color: #8b949e; font-weight: 600; }
+    tr:hover { background: #1f242c; }
+    .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+    .badge-buy { background: rgba(16, 185, 129, 0.2); color: #10b981; }
+    .badge-sell { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+    .badge-tag { background: #21262d; color: #58a6ff; border: 1px solid #30363d; margin-right: 3px; }
+    .table-container { max-height: 450px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>📊 GMGN CVD & Trades Converter</h1>
+    <span style="font-size: 12px; color: #8b949e;">Ekspor 1 File CSV Lengkap Analisa CVD</span>
+  </header>
+
+  <div class="card">
+    <div class="card-title">1. Paste JSON Response GMGN</div>
+    <textarea id="json-input" placeholder="Paste response JSON GMGN di sini..."></textarea>
+    <div class="btn-row">
+      <button onclick="processJSON()">⚡ Hitung CVD & Tampilkan Data</button>
+      <button class="btn-secondary" onclick="pasteExampleData()">📋 Gunakan Contoh Data</button>
+      <button class="btn-secondary" onclick="document.getElementById('json-input').value = ''">🗑️ Bersihkan</button>
+    </div>
+  </div>
+
+  <div id="results-card" class="card" style="display: none;">
+    <div class="card-title">2. 📈 Rekapan Analisa CVD (Cumulative Volume Delta)</div>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <span class="stat-label">FINAL CVD SOL (Net Delta)</span>
+        <span id="stat-final-cvd-sol" class="stat-value val-green">+0.00 SOL</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">FINAL CVD USD (Net Delta)</span>
+        <span id="stat-final-cvd-usd" class="stat-value val-green">+$0.00</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">CVD Bias (%)</span>
+        <span id="stat-cvd-bias" class="stat-value val-blue">0.00%</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Total Transaksi</span>
+        <span id="stat-total-tx" class="stat-value">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Total Volume (Buy / Sell)</span>
+        <span id="stat-vol-sol" class="stat-value">0 / 0 SOL</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Unique Traders</span>
+        <span id="stat-unique-wallets" class="stat-value">0</span>
+      </div>
+    </div>
+
+    <div class="btn-row" style="margin-top: 20px;">
+      <button onclick="downloadSingleCvdCSV()">📥 Download 1 File CSV (Rekapan CVD + Detail Transaksi)</button>
+      <button class="btn-secondary" onclick="copyTableToClipboard()">📋 Salin Baris Data ke Clipboard</button>
+    </div>
+  </div>
+
+  <div id="trades-card" class="card" style="display: none;">
+    <div class="card-title">3. 📋 Data Transaksi Kronologis & Kolom Running CVD</div>
+    <div class="table-container">
+      <table id="table-trades">
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>Waktu (UTC)</th>
+            <th>Arah</th>
+            <th>Delta SOL</th>
+            <th>CVD SOL (Running)</th>
+            <th>SOL</th>
+            <th>USD</th>
+            <th>Harga USD</th>
+            <th>Wallet</th>
+            <th>Tags</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-trades"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  let sortedTrades = [];
+  let tokenMint = "GMGN";
+
+  function processJSON() {
+    const text = document.getElementById("json-input").value.trim();
+    if (!text) { alert("Silakan paste data JSON GMGN."); return; }
+
+    let parsed;
+    try { parsed = JSON.parse(text); } catch (e) { alert("Format JSON tidak valid: " + e.message); return; }
+
+    let history = [];
+    if (parsed.data && Array.isArray(parsed.data.history)) {
+      history = parsed.data.history;
+    } else if (Array.isArray(parsed.history)) {
+      history = parsed.history;
+    } else if (Array.isArray(parsed)) {
+      history = parsed;
+    }
+
+    if (!history.length) { alert("Array history kosong."); return; }
+
+    tokenMint = (history[0] && history[0].token_address) || "GMGN";
+
+    sortedTrades = history.map(item => {
+      const tags = [
+        ...(Array.isArray(item.maker_tags) ? item.maker_tags : []),
+        ...(Array.isArray(item.maker_token_tags) ? item.maker_token_tags : []),
+        ...(Array.isArray(item.maker_event_tags) ? item.maker_event_tags : [])
+      ];
+
+      return {
+        maker: item.maker || item.wallet || "Unknown",
+        event: (item.event || "buy").toLowerCase(),
+        sol: parseFloat(item.quote_amount || 0),
+        token: parseFloat(item.base_amount || 0),
+        usd: parseFloat(item.amount_usd || 0),
+        price: parseFloat(item.price_usd || item.price || 0),
+        ts: parseInt(item.timestamp || 0),
+        tx_hash: item.tx_hash || "",
+        balance: parseFloat(item.balance || 0),
+        realized_profit: parseFloat(item.realized_profit || 0),
+        total_trade: parseInt(item.total_trade || 0),
+        tags: Array.from(new Set(tags))
+      };
+    });
+
+    sortedTrades.sort((a, b) => a.ts - b.ts);
+
+    let totalBuySol = 0, totalSellSol = 0;
+    let totalBuyUsd = 0, totalSellUsd = 0;
+    const walletSet = new Set();
+
+    sortedTrades.forEach(t => {
+      walletSet.add(t.maker);
+      if (t.event === "buy") {
+        totalBuySol += t.sol;
+        totalBuyUsd += t.usd;
+      } else {
+        totalSellSol += t.sol;
+        totalSellUsd += t.usd;
+      }
+    });
+
+    const finalCvdSol = totalBuySol - totalSellSol;
+    const finalCvdUsd = totalBuyUsd - totalSellUsd;
+    const totalVolSol = totalBuySol + totalSellSol;
+    const cvdBiasPct = totalVolSol > 0 ? (finalCvdSol / totalVolSol) * 100 : 0;
+
+    const solEl = document.getElementById("stat-final-cvd-sol");
+    solEl.innerText = `${finalCvdSol >= 0 ? "+" : ""}${finalCvdSol.toFixed(3)} SOL`;
+    solEl.className = `stat-value ${finalCvdSol >= 0 ? "val-green" : "val-red"}`;
+
+    const usdEl = document.getElementById("stat-final-cvd-usd");
+    usdEl.innerText = `${finalCvdUsd >= 0 ? "+" : ""}$${finalCvdUsd.toFixed(2)}`;
+    usdEl.className = `stat-value ${finalCvdUsd >= 0 ? "val-green" : "val-red"}`;
+
+    document.getElementById("stat-cvd-bias").innerText = `${cvdBiasPct.toFixed(2)}% (${cvdBiasPct >= 0 ? "BUY BIAS" : "SELL BIAS"})`;
+    document.getElementById("stat-total-tx").innerText = sortedTrades.length.toLocaleString();
+    document.getElementById("stat-vol-sol").innerText = `Buy ${totalBuySol.toFixed(2)} / Sell ${totalSellSol.toFixed(2)} SOL`;
+    document.getElementById("stat-unique-wallets").innerText = walletSet.size.toLocaleString();
+
+    // Render Table with Running CVD
+    const tbody = document.getElementById("tbody-trades");
+    tbody.innerHTML = "";
+    let runningCvd = 0;
+
+    sortedTrades.forEach((t, idx) => {
+      const isBuy = t.event === "buy";
+      const deltaSol = isBuy ? t.sol : -t.sol;
+      runningCvd += deltaSol;
+
+      const dtUtc = t.ts ? new Date(t.ts * 1000).toISOString().replace("T", " ").replace("Z", "") : "-";
+      const tagsHtml = t.tags.map(tag => `<span class="badge badge-tag">${tag}</span>`).join(" ") || "-";
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${idx + 1}</td>
+        <td>${dtUtc}</td>
+        <td><span class="badge ${isBuy ? 'badge-buy' : 'badge-sell'}">${t.event.toUpperCase()}</span></td>
+        <td class="${deltaSol >= 0 ? 'val-green' : 'val-red'}">${deltaSol >= 0 ? "+" : ""}${deltaSol.toFixed(4)}</td>
+        <td style="font-weight: 700;" class="${runningCvd >= 0 ? 'val-green' : 'val-red'}">${runningCvd >= 0 ? "+" : ""}${runningCvd.toFixed(4)}</td>
+        <td>${t.sol.toFixed(4)}</td>
+        <td>$${t.usd.toFixed(2)}</td>
+        <td>$${t.price.toFixed(8)}</td>
+        <td><code>${t.maker.slice(0, 6)}...${t.maker.slice(-4)}</code></td>
+        <td>${tagsHtml}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    document.getElementById("results-card").style.display = "block";
+    document.getElementById("trades-card").style.display = "block";
+  }
+
+  function downloadSingleCvdCSV() {
+    if (!sortedTrades.length) return;
+
+    const firstTs = sortedTrades[0].ts;
+    const lastTs = sortedTrades[sortedTrades.length - 1].ts;
+    const durationHours = Math.max(0.01, (lastTs - firstTs) / 3600);
+
+    const startDtUtc = firstTs ? new Date(firstTs * 1000).toISOString().replace("T", " ").replace("Z", " UTC") : "-";
+    const endDtUtc = lastTs ? new Date(lastTs * 1000).toISOString().replace("T", " ").replace("Z", " UTC") : "-";
+
+    let totalBuySol = 0, totalSellSol = 0;
+    let totalBuyUsd = 0, totalSellUsd = 0;
+    let buyTx = 0, sellTx = 0;
+
+    sortedTrades.forEach(t => {
+      if (t.event === "buy") { buyTx++; totalBuySol += t.sol; totalBuyUsd += t.usd; }
+      else { sellTx++; totalSellSol += t.sol; totalSellUsd += t.usd; }
+    });
+
+    const finalCvdSol = totalBuySol - totalSellSol;
+    const finalCvdUsd = totalBuyUsd - totalSellUsd;
+    const totalVolSol = totalBuySol + totalSellSol;
+    const totalVolUsd = totalBuyUsd + totalSellUsd;
+    const cvdBiasPct = totalVolSol > 0 ? (finalCvdSol / totalVolSol) * 100 : 0;
+
+    const lines = [];
+    lines.push("==========================================================================================");
+    lines.push("📊 REKAPAN ANALISA CVD (CUMULATIVE VOLUME DELTA) & DATA TRANSAKSI GMGN");
+    lines.push("==========================================================================================");
+    lines.push(`Token Mint Address,${tokenMint}`);
+    lines.push(`Timeframe Awal (UTC),${startDtUtc}`);
+    lines.push(`Timeframe Akhir (UTC),${endDtUtc}`);
+    lines.push(`Total Durasi Timeframe,${durationHours.toFixed(2)} Jam (${(durationHours * 60).toFixed(0)} Menit)`);
+    lines.push("");
+    lines.push("--- RINGKASAN METRIK CVD UTAMA ---");
+    lines.push(`FINAL CVD SOL (Net Delta),${finalCvdSol >= 0 ? "+" : ""}${finalCvdSol.toFixed(4)} SOL`);
+    lines.push(`FINAL CVD USD (Net Delta),${finalCvdUsd >= 0 ? "+" : ""}$${finalCvdUsd.toFixed(2)}`);
+    lines.push(`CVD Bias / Net Inflow Ratio,${cvdBiasPct.toFixed(2)}% (${cvdBiasPct >= 0 ? "BUY DOMINANT / ACCUMULATION" : "SELL DOMINANT / DISTRIBUTION"})`);
+    lines.push(`Total Volume SOL,${totalVolSol.toFixed(4)} SOL (Buy: ${totalBuySol.toFixed(4)} SOL | Sell: ${totalSellSol.toFixed(4)} SOL)`);
+    lines.push(`Total Volume USD,$${totalVolUsd.toFixed(2)} (Buy: $${totalBuyUsd.toFixed(2)} | Sell: $${totalSellUsd.toFixed(2)})`);
+    lines.push(`Total Transaksi,${sortedTrades.length} TX (Buy: ${buyTx} | Sell: ${sellTx})`);
+    lines.push("");
+    lines.push("==========================================================================================");
+    lines.push("📋 DETAIL TRANSAKSI KRONOLOGIS (LENGKAP DENGAN RUNNING CVD SOL & USD)");
+    lines.push("==========================================================================================");
+
+    const headers = [
+      "No",
+      "Timestamp (UTC)",
+      "Waktu Lokal",
+      "Arah (BUY/SELL)",
+      "Delta SOL (+/-)",
+      "CVD SOL (Cumulative Sum)",
+      "Delta USD (+/-)",
+      "CVD USD (Cumulative Sum)",
+      "SOL Amount",
+      "Token Amount",
+      "USD Value",
+      "Price USD",
+      "Wallet Address",
+      "Tags",
+      "Realized Profit USD",
+      "Current Balance",
+      "Total Trades Wallet",
+      "Tx Hash"
+    ];
+    lines.push(headers.join(","));
+
+    let runningCvdSol = 0.0;
+    let runningCvdUsd = 0.0;
+
+    sortedTrades.forEach((t, idx) => {
+      const isBuy = t.event === "buy";
+      const deltaSol = isBuy ? t.sol : -t.sol;
+      const deltaUsd = isBuy ? t.usd : -t.usd;
+
+      runningCvdSol += deltaSol;
+      runningCvdUsd += deltaUsd;
+
+      const dtUtc = t.ts ? new Date(t.ts * 1000).toISOString().replace("T", " ").replace("Z", "") : "";
+      const dtLocal = t.ts ? new Date(t.ts * 1000).toLocaleString() : "";
+      const tagsStr = `"${t.tags.join("; ")}"`;
+
+      lines.push([
+        idx + 1,
+        dtUtc,
+        `"${dtLocal}"`,
+        t.event.toUpperCase(),
+        deltaSol.toFixed(4),
+        runningCvdSol.toFixed(4),
+        deltaUsd.toFixed(2),
+        runningCvdUsd.toFixed(2),
+        t.sol.toFixed(4),
+        t.token.toFixed(2),
+        t.usd.toFixed(2),
+        t.price.toFixed(8),
+        t.maker,
+        tagsStr,
+        t.realized_profit.toFixed(2),
+        t.balance.toFixed(2),
+        t.total_trade,
+        t.tx_hash
+      ].join(","));
+    });
+
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `GMGN_CVD_Analysis_${tokenMint.slice(0, 8)}_${sortedTrades.length}tx.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  function copyTableToClipboard() {
+    if (!sortedTrades.length) return;
+    const rows = ["Waktu UTC\tArah\tDelta SOL\tCVD SOL\tSOL\tToken\tUSD\tHarga\tWallet Address\tTags\tTx Hash"];
+    let runningCvd = 0;
+    sortedTrades.forEach(t => {
+      const isBuy = t.event === "buy";
+      const deltaSol = isBuy ? t.sol : -t.sol;
+      runningCvd += deltaSol;
+      const dtUtc = t.ts ? new Date(t.ts * 1000).toISOString().replace("T", " ").replace("Z", "") : "";
+      rows.push(`${dtUtc}\t${t.event.toUpperCase()}\t${deltaSol.toFixed(4)}\t${runningCvd.toFixed(4)}\t${t.sol.toFixed(4)}\t${t.token}\t${t.usd}\t${t.price}\t${t.maker}\t${t.tags.join("; ")}\t${t.tx_hash}`);
+    });
+    navigator.clipboard.writeText(rows.join("\n")).then(() => {
+      alert("✓ Baris data dengan running CVD berhasil disalin!");
+    });
+  }
+
+  function pasteExampleData() {
+    document.getElementById("json-input").value = JSON.stringify({
+      code: 0,
+      data: {
+        history: [
+          {
+            maker: "5SEB5MwY6Zhw2gmFvkjzqzQ8SuEMJDRqcPtxAjUEGXs3",
+            base_amount: "22985488.88",
+            quote_amount: "11.873100527",
+            amount_usd: "884.18",
+            timestamp: 1785897987,
+            event: "buy",
+            tx_hash: "552iFsWTHsd7zFsowC3KJnihakAF4eGkWLucBvjLfUwzUvopeAdvDPzng7ZuRN5R5JeDafGiEDQ5HfCGvDtn3w52",
+            price_usd: "0.0000384673",
+            maker_tags: ["diamond_hands"],
+            maker_token_tags: ["top_holder", "bundler"]
+          },
+          {
+            maker: "9F8MxmDTGWLTkPfv1BnpR8PfBk7SiAgCNjYHbxWFHaJu",
+            base_amount: "250000.04",
+            quote_amount: "0.12112331",
+            amount_usd: "8.98",
+            timestamp: 1785968210,
+            event: "sell",
+            tx_hash: "MdfDiAR3vrqBupywFr8e352W4nMrWYpcX8r1q2rahEL63obEaXzSWk2rhXxLx8wnt42SHUAztkapGeajgLcbqEq",
+            price_usd: "0.0000359203",
+            maker_tags: [],
+            maker_token_tags: []
+          }
+        ]
+      }
+    }, null, 2);
+    processJSON();
+  }
+</script>
+
+</body>
+</html>

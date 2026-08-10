@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "GMGN Auto-Sniffer Trades to Excel",
+  "version": "3.0.0",
+  "description": "Merekam otomatis semua network response saat scroll di GMGN.ai lalu 1-klik ekspor ke Excel/CSV",
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://gmgn.ai/*",
+        "https://*.gmgn.ai/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ]
+}
